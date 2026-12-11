@@ -84,19 +84,44 @@ create policy bids_read on public.auction_bids for select to authenticated
  using(exists(select 1 from public.auction_participants p where p.room_id=auction_bids.room_id and p.user_id=auth.uid()));
 
 -- Join by invite code without exposing every room to every signed-in user.
+-- Fixed 12-person roster: each name is assigned to one franchise.
+create unique index if not exists auction_participant_name_once
+ on public.auction_participants(room_id, lower(display_name));
+
+drop policy if exists participants_self_update on public.auction_participants;
 create or replace function public.join_auction_room(p_code text,p_display_name text)
-returns uuid language plpgsql security definer set search_path=public as $$
-declare r public.auction_rooms%rowtype;
+returns uuid language plpgsql security definer set search_path=public as $
+declare r public.auction_rooms%rowtype; chosen_team text; existing_user uuid;
 begin
  if auth.uid() is null then raise exception 'Sign in required'; end if;
- if length(trim(coalesce(p_display_name,'')))=0 then raise exception 'Enter your display name'; end if;
  select * into r from public.auction_rooms where code=upper(trim(p_code));
  if not found then raise exception 'Invalid room code'; end if;
- insert into public.auction_participants(room_id,user_id,display_name)
- values(r.id,auth.uid(),left(trim(p_display_name),40))
- on conflict(room_id,user_id) do update set display_name=excluded.display_name;
+ chosen_team:=case lower(trim(p_display_name))
+  when 'sundar' then 'MI'
+  when 'nithish' then 'CSK'
+  when 'anbu' then 'RCB'
+  when 'sanjay' then 'KKR'
+  when 'santhosh' then 'RR'
+  when 'abinav' then 'SRH'
+  when 'raghav' then 'SRH'
+  when 'kritishwaran' then 'SRH'
+  when 'sheeravarnesh r' then 'DC'
+  when 'sudhir' then 'GT'
+  when 'tyson' then 'LSG'
+  when 'sankhadeep maji' then 'PBKS'
+  else null end;
+ if chosen_team is null then raise exception 'This name is not in the 12-person participant list'; end if;
+ select user_id into existing_user from public.auction_participants
+  where room_id=r.id and lower(display_name)=lower(trim(p_display_name));
+ if existing_user is not null and existing_user<>auth.uid() then
+  raise exception 'This participant name has already been claimed';
+ end if;
+ insert into public.auction_participants(room_id,user_id,display_name,team_code)
+ values(r.id,auth.uid(),trim(p_display_name),chosen_team)
+ on conflict(room_id,user_id) do update
+ set display_name=excluded.display_name,team_code=excluded.team_code;
  return r.id;
-end $$;
+end $;
 grant execute on function public.join_auction_room(text,text) to authenticated;
 
 
