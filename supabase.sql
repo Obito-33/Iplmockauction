@@ -66,7 +66,7 @@ create policy room_insert on public.auction_rooms for insert to authenticated wi
 create policy room_update on public.auction_rooms for update to authenticated using(auth.uid()=host_user_id) with check(auth.uid()=host_user_id);
 
 create policy participants_read on public.auction_participants for select to authenticated
- using(user_id=auth.uid());
+ using(exists(select 1 from public.auction_participants mine where mine.room_id=auction_participants.room_id and mine.user_id=auth.uid()));
 create policy participants_join on public.auction_participants for insert to authenticated with check(auth.uid()=user_id and exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
 create policy participants_self_update on public.auction_participants for update to authenticated
  using(auth.uid()=user_id) with check(auth.uid()=user_id);
