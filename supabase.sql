@@ -99,6 +99,26 @@ begin
 end $$;
 grant execute on function public.join_auction_room(text,text) to authenticated;
 
+
+create or replace function public.advance_auction_lot(p_room_id uuid)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare r public.auction_rooms%rowtype; p public.auction_players%rowtype;
+begin
+ if auth.uid() is null then raise exception 'Sign in required'; end if;
+ select * into r from public.auction_rooms where id=p_room_id for update;
+ if not found or r.host_user_id<>auth.uid() then raise exception 'Only the host can advance the auction'; end if;
+ if r.current_player_id is not null then
+  select * into p from public.auction_players where id=r.current_player_id and room_id=p_room_id;
+  if found and p.status='live' then raise exception 'Close the current lot before moving on'; end if;
+ end if;
+ select * into p from public.auction_players where room_id=p_room_id and status='queued' order by lot_number limit 1 for update;
+ if not found then raise exception 'Auction queue is empty'; end if;
+ update public.auction_players set status='live',current_bid=base_price,highest_team=null,sold_to=null where id=p.id;
+ update public.auction_rooms set current_player_id=p.id,status='live' where id=p_room_id;
+ return jsonb_build_object('player_id',p.id,'lot_number',p.lot_number);
+end $$;
+grant execute on function public.advance_auction_lot(uuid) to authenticated;
+
 create or replace function public.place_auction_bid(p_room_id uuid,p_player_id uuid,p_team_code text,p_amount numeric)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare p public.auction_players%rowtype; t public.auction_teams%rowtype;
