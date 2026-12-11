@@ -174,7 +174,7 @@ grant execute on function public.advance_auction_lot(uuid) to authenticated;
 create or replace function public.place_auction_bid(p_room_id uuid,p_player_id uuid,p_team_code text,p_amount numeric)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare p public.auction_players%rowtype; t public.auction_teams%rowtype;
- part public.auction_participants%rowtype; r public.auction_rooms%rowtype; expected numeric;
+ part public.auction_participants%rowtype; r public.auction_rooms%rowtype; expected numeric; increment_amount numeric;
 begin
  if auth.uid() is null then raise exception 'Sign in required'; end if;
  select * into r from public.auction_rooms where id=p_room_id for update;
@@ -186,14 +186,15 @@ begin
  if p.highest_team=p_team_code then raise exception 'Your team already leads'; end if;
  select * into t from public.auction_teams where room_id=p_room_id and team_code=p_team_code for update;
  if not found then raise exception 'Invalid franchise'; end if;
- expected:=case when p.highest_team is null then p.base_price else p.current_bid+0.25 end;
+ increment_amount:=case when p.current_bid<1 then 0.10 else 0.50 end;
+ expected:=case when p.highest_team is null then p.base_price else p.current_bid+increment_amount end;
  if p.lot_deadline_at is not null and p.lot_deadline_at<=now() then raise exception 'Bidding time has ended'; end if;
  if p_amount<>expected then raise exception 'Bid changed; refresh and try again'; end if;
  if t.purse-t.spent<p_amount then raise exception 'Insufficient purse'; end if;
  update public.auction_players set current_bid=p_amount,highest_team=p_team_code,lot_deadline_at=now()+interval '3 seconds' where id=p_player_id;
  insert into public.auction_bids(room_id,player_id,team_code,bidder_user_id,amount)
  values(p_room_id,p_player_id,p_team_code,auth.uid(),p_amount);
- return jsonb_build_object('success',true,'amount',p_amount);
+ return jsonb_build_object('success',true,'amount',p_amount,'increment',increment_amount);
 end $$;
 grant execute on function public.place_auction_bid(uuid,uuid,text,numeric) to authenticated;
 
