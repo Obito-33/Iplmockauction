@@ -1,8 +1,8 @@
 # JESUSTYSON IPL Auction 2027
 
-A fan-made multiplayer IPL auction simulator. Frontend: GitHub Pages. Realtime backend: Supabase.
+Fan-made multiplayer IPL auction simulator. Frontend: GitHub Pages. Realtime backend: Supabase.
 
-Unofficial and not affiliated with BCCI/IPL. The official IPL 2027 auction register lists 282 players. This repository links to the official register, but the complete 282-player pool has **not yet been bundled**; the host can import a CSV converted from that register.
+Unofficial and not affiliated with BCCI/IPL. The official IPL 2027 auction register lists 282 players.
 
 ## Setup
 
@@ -12,24 +12,29 @@ Unofficial and not affiliated with BCCI/IPL. The official IPL 2027 auction regis
 4. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` at the top of `app.js`. Use only the anon/publishable key in browser code; never expose the service-role key.
 5. Push to `main`. Expected Pages URL: https://obito-33.github.io/Iplmockauction/.
 
-## Importing the official player pool
+## Load the official 282-player pool
 
-1. Download the [official IPL 2027 auction list](https://www.iplt20.com/cms/files/jot2qw8s50z1/1C2rzkzPKzoAooxX6DUxJ2/98f575a1549feb25c4834476e1cfd4cb/TATA_IPL_2027_Auction_List_3rd_December.pdf).
-2. Convert its table to CSV and retain: `First Name`, `Surname`, `Country`, `Specialism`, `Reserve Price Rs Lakh`. The repository includes `player-import-template.csv`.
-3. Create a room, then as host choose **IMPORT PLAYER CSV**. Reserve prices in lakh are converted to crore automatically.
+1. Download the [official IPL 2027 auction PDF](https://www.iplt20.com/cms/files/jot2qw8s50z1/1C2rzkzPKzoAooxX6DUxJ2/98f575a1549feb25c4834476e1cfd4cb/TATA_IPL_2027_Auction_List_3rd_December.pdf).
+2. Create an auction room as host.
+3. Choose **IMPORT OFFICIAL PDF / CSV** and select the downloaded six-page PDF. The browser extracts player names, roles, nationality and reserve prices. It checks that all 282 serial numbers were read before importing.
+4. PDF extraction uses the PDF.js library from jsDelivr. You can also import CSV with columns `First Name`, `Surname`, `Country`, `Specialism`, `Reserve Price Rs Lakh`.
 
-## Current features
+Reserve prices are stored in crore (₹ lakh divided by 100). Imported players are added in official register order.
 
-- Create room and join with invite code
+## Features
+
+- Create rooms and join with invite codes
 - Ten franchise selections and starting purses
-- Host adds players manually or imports a CSV
+- Host adds players manually or imports the official PDF/CSV
 - Live bids, purse accounting and SOLD/UNSOLD flow
-- Supabase Realtime and server-side bid validation
+- Supabase Realtime and server-side validation
+- Members can only read auction rooms they have joined; joining uses the invite-code RPC
 
-The current bid increment is a simulator setting of ₹0.25 Cr, not a claim that this exactly reproduces the official auction's bidding rules.
+The bid increment is currently a simulator setting of ₹0.25 Cr, not a claim that this exactly reproduces the official auction bidding rules.
 
-## Not yet completed
+## Still requires owner setup and live verification
 
-- Supabase credentials and live multiplayer test
-- Full 282-player CSV import into a room
-- GitHub Pages enablement and live URL verification
+- Supabase project URL and anon/publishable key
+- Run the SQL in Supabase and enable anonymous sign-in
+- Enable GitHub Pages in repository Settings
+- Test a host and at least one second participant on separate browsers/devices
