@@ -222,3 +222,12 @@ grant execute on function public.close_auction_lot(uuid,uuid) to authenticated;
 do $$ begin alter publication supabase_realtime add table public.auction_rooms; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.auction_teams; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.auction_players; exception when duplicate_object then null; end $$;
+
+
+-- Official IPL auction register metadata (safe to run on an existing room database)
+alter table public.auction_players add column if not exists list_serial integer;
+alter table public.auction_players add column if not exists auction_set_number integer;
+alter table public.auction_players add column if not exists auction_set_code text;
+alter table public.auction_players add column if not exists player_classification text;
+alter table public.auction_players add column if not exists player_country text;
+alter table public.auction_players add column if not exists reserve_price_lakh integer;
