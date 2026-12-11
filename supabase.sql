@@ -322,3 +322,20 @@ begin
  return r.id;
 end $$;
 grant execute on function public.join_auction_room(text,text,text) to authenticated;
+
+
+-- Restrict room broadcast topics to authenticated members of that auction room.
+drop policy if exists auction_room_broadcast_read on realtime.messages;
+drop policy if exists auction_room_broadcast_send on realtime.messages;
+create policy auction_room_broadcast_read on realtime.messages
+ for select to authenticated
+ using (
+  realtime.topic() ~ '^auction-[0-9a-fA-F-]{36}$'
+  and public.is_auction_room_member(substring(realtime.topic() from 9)::uuid)
+ );
+create policy auction_room_broadcast_send on realtime.messages
+ for insert to authenticated
+ with check (
+  realtime.topic() ~ '^auction-[0-9a-fA-F-]{36}$'
+  and public.is_auction_room_member(substring(realtime.topic() from 9)::uuid)
+ );
