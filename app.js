@@ -59,22 +59,22 @@ async function parseOfficialPdf(file){
   groups.sort((a,b)=>b.y-a.y);
   for(const g of groups){
    g.items.sort((a,b)=>a.x-b.x);
-   const line=g.items.map(x=>x.str).join(' ').replace(/\\s+/g,' ').trim();
-   if(/^\\d{1,3}\\s+\\d{1,2}\\s+[A-Z0-9]+\\s+/.test(line))lines.push(line);
+   const line=g.items.map(x=>x.str).join(' ').replace(/\s+/g,' ').trim();
+   if(/^\d{1,3}\s+\d{1,2}\s+[A-Z0-9]+\s+/.test(line))lines.push(line);
   }
  }
  const countries=['New Zealand','South Africa','West Indies','United Arab Emirates','United States of America','Sri Lanka','Afghanistan','Bangladesh','Netherlands','Zimbabwe','Australia','England','Scotland','Ireland','Namibia','Canada','USA','India'];
  const players=[];
  for(const line of lines){
-  const head=line.match(/^(\\d{1,3})\\s+(\\d{1,2})\\s+([A-Z0-9]+)\\s+(.+)$/);
+  const head=line.match(/^(\d{1,3})\s+(\d{1,2})\s+([A-Z0-9]+)\s+(.+)$/);
   if(!head)continue;
   const serial=Number(head[1]),set_number=Number(head[2]),set_code=head[3],rest=head[4];
   let country=null,at=-1;
   for(const c of countries){const i=rest.indexOf(' '+c+' ');if(i>=0&&(at<0||i<at)){country=c;at=i}}
   if(!country)continue;
   const name=rest.slice(0,at).trim();
-  const roleMatch=rest.match(/\\b(BATTER|ALL-ROUNDER|WICKETKEEPER|BOWLER)\\b/);
-  const classMatch=rest.match(/\\b(Capped|Uncapped|Associate)\\s+(\\d{2,3})\\s+.+$/);
+  const roleMatch=rest.match(/\b(BATTER|ALL-ROUNDER|WICKETKEEPER|BOWLER)\b/);
+  const classMatch=rest.match(/\b(Capped|Uncapped|Associate)\s+(\d{2,3})\s+.+$/);
   if(!name||!roleMatch||!classMatch)continue;
   const role=roleMatch[1]==='ALL-ROUNDER'?'All-rounder':roleMatch[1]==='WICKETKEEPER'?'Wicketkeeper':roleMatch[1]==='BOWLER'?'Bowler':'Batter';
   const reserve_price_lakh=Number(classMatch[2]);
