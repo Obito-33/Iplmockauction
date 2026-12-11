@@ -12,14 +12,12 @@ Unofficial and not affiliated with BCCI/IPL. The official IPL 2027 auction regis
 4. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` at the top of `app.js`. Use only the anon/publishable key in browser code; never expose the service-role key.
 5. Push to `main`. Expected Pages URL: https://obito-33.github.io/Iplmockauction/.
 
-## Load the official 282-player pool
+## Automatic official player pool
 
-1. Download the [official IPL 2027 auction PDF](https://www.iplt20.com/cms/files/jot2qw8s50z1/1C2rzkzPKzoAooxX6DUxJ2/98f575a1549feb25c4834476e1cfd4cb/TATA_IPL_2027_Auction_List_3rd_December.pdf).
-2. Create an auction room as host.
-3. Choose **IMPORT OFFICIAL PDF / CSV** and select the downloaded six-page PDF. The browser extracts all 282 players in serial order, including first/surname, country, role, Capped/Uncapped/Associate classification, auction set number/code and exact reserve price in lakh. It verifies all 282 serials and the six-page file before importing.
-4. PDF extraction uses the PDF.js library from jsDelivr. You can also import CSV with columns `First Name`, `Surname`, `Country`, `Specialism`, `Reserve Price Rs Lakh`.
+When the host verifies the Host PIN and creates a new auction room, the website automatically downloads the official six-page IPL 2027 auction PDF, verifies all 282 serial numbers (1–282), and inserts the players into that room in official order. The 39 auction sets, player names, country, role, Capped/Uncapped/Associate classification and exact reserve price are retained. The host does not need to select or upload a PDF/CSV manually.
 
-Reserve prices are stored in crore (₹ lakh divided by 100). Imported players are added in official register order. Run the latest `supabase.sql` in the Supabase SQL Editor before importing so the auction set and register metadata columns exist.
+The official source is the [IPL 2027 auction list PDF](https://www.iplt20.com/cms/files/jot2qw8s50z1/1C2rzkzPKzoAooxX6DUxJ2/98f575a1549feb25c4834476e1cfd4cb/TATA_IPL_2027_Auction_List_3rd_December.pdf). Automatic download requires the official host to be reachable from the browser with cross-origin access enabled.
+
 
 ## Features
 
