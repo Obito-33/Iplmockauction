@@ -36,3 +36,15 @@ The bid increment is currently a simulator setting of ₹0.25 Cr, not a claim th
 - Run the SQL in Supabase and enable anonymous sign-in
 - Enable GitHub Pages in repository Settings
 - Test a host and at least one second participant on separate browsers/devices
+
+
+## Participant session and auctioneer voice flow
+
+- Participant sessions are restored on refresh using the browser's existing Supabase anonymous-auth session and the saved room code. The participant returns directly to the auction screen; the create/join entry buttons are hidden for that participant session.
+- Host screen layout is unchanged.
+- Browser speech synthesis announces the selected player and reserve price, every leading bid, SOLD/UNSOLD results, and when bidding opens. English (India) voices are preferred when the browser provides them; voice playback requires a browser gesture to unlock audio.
+- After SOLD/UNSOLD, the next player is selected automatically after 2.5 seconds as a preview. The host presses START AUCTION to open the next bidding lot.
+
+### Required Supabase migration
+
+After pulling this update, run `auction-flow-voice-migration.sql` in the Supabase SQL Editor. This replaces the lot-advance function so it selects a preview without starting the timer, and adds the host-only `start_auction_lot` RPC used to begin bidding. Without this migration, the new Start Auction flow will return an RPC error.
