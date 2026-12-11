@@ -239,3 +239,86 @@ alter table public.auction_players add column if not exists reserve_price_lakh i
  create policy players_read on public.auction_players for select to authenticated
  using(exists(select 1 from public.auction_participants p where p.room_id=auction_players.room_id and p.user_id=auth.uid()) and exists(select 1 from public.auction_rooms r where r.id=auction_players.room_id and r.current_player_id=auction_players.id));
  do $$ begin alter publication supabase_realtime add table public.auction_participants; exception when duplicate_object then null; end $$;
+
+
+-- Privacy, PIN identity verification, and safe public stats/host monitor RPCs.
+create extension if not exists pgcrypto with schema extensions;
+
+create table if not exists public.auction_participant_pins(
+ room_id uuid not null references public.auction_rooms(id) on delete cascade,
+ display_name text not null,
+ pin_hash text not null,
+ created_at timestamptz not null default now(),
+ primary key(room_id, display_name)
+);
+alter table public.auction_participant_pins enable row level security;
+revoke all on public.auction_participant_pins from anon, authenticated;
+
+drop policy if exists participants_read on public.auction_participants;
+create policy participants_read on public.auction_participants for select to authenticated
+ using(user_id=auth.uid() or exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
+
+create or replace function public.set_auction_participant_pin(p_room_id uuid,p_display_name text,p_pin text)
+returns void language plpgsql security definer set search_path=public,extensions as $$
+begin
+ if not exists(select 1 from public.auction_rooms r where r.id=p_room_id and r.host_user_id=auth.uid()) then raise exception 'Only the host can create participant PINs'; end if;
+ if p_pin !~ '^[0-9]{6}$' then raise exception 'PIN must contain exactly 6 digits'; end if;
+ if lower(trim(p_display_name)) not in ('sundar','nithish','anbu','sanjay','santhosh','abinav','raghav','kritishwaran','sheeravarnesh r','sudhir','tyson','sankhadeep maji') then raise exception 'Unknown participant name'; end if;
+ insert into public.auction_participant_pins(room_id,display_name,pin_hash)
+ values(p_room_id,trim(p_display_name),extensions.crypt(p_pin,extensions.gen_salt('bf')))
+ on conflict(room_id,display_name) do update set pin_hash=excluded.pin_hash,created_at=now();
+end $$;
+grant execute on function public.set_auction_participant_pin(uuid,text,text) to authenticated;
+
+create or replace function public.get_host_participant_monitor(p_room_id uuid)
+returns table(display_name text,team_code text,joined_at timestamptz,user_id uuid)
+language plpgsql stable security definer set search_path=public as $$
+begin
+ if not exists(select 1 from public.auction_rooms r where r.id=p_room_id and r.host_user_id=auth.uid()) then raise exception 'Host access required'; end if;
+ return query select p.display_name,p.team_code,p.joined_at,p.user_id from public.auction_participants p where p.room_id=p_room_id order by p.joined_at;
+end $$;
+grant execute on function public.get_host_participant_monitor(uuid) to authenticated;
+
+create or replace function public.get_public_auction_stats(p_room_id uuid)
+returns jsonb language plpgsql stable security definer set search_path=public as $$
+declare result jsonb;
+begin
+ if not public.is_auction_room_member(p_room_id) then raise exception 'Room access required'; end if;
+ select jsonb_build_object(
+  'sold_count',(select count(*) from public.auction_players where room_id=p_room_id and status='sold'),
+  'owned_counts',coalesce((select jsonb_object_agg(team_code,cnt) from (select sold_to as team_code,count(*) as cnt from public.auction_players where room_id=p_room_id and status='sold' and sold_to is not null group by sold_to) x),'{}'::jsonb)
+ ) into result;
+ return result;
+end $$;
+grant execute on function public.get_public_auction_stats(uuid) to authenticated;
+
+drop function if exists public.join_auction_room(text,text);
+create or replace function public.join_auction_room(p_code text,p_display_name text,p_pin text default null)
+returns uuid language plpgsql security definer set search_path=public,extensions as $$
+declare r public.auction_rooms%rowtype; chosen_team text; existing_user uuid; display_label text; saved_hash text;
+begin
+ if auth.uid() is null then raise exception 'Sign in required'; end if;
+ select * into r from public.auction_rooms where code=upper(trim(p_code));
+ if not found then raise exception 'Invalid room code'; end if;
+ if lower(trim(p_display_name)) like 'spectator:%' then
+  display_label:=left(trim(split_part(p_display_name,':',2)),30);
+  if display_label='' then raise exception 'Enter your spectator name'; end if;
+  insert into public.auction_participants(room_id,user_id,display_name,team_code) values(r.id,auth.uid(),'Spectator: '||display_label,null)
+  on conflict(room_id,user_id) do update set display_name=excluded.display_name,team_code=null;
+  return r.id;
+ end if;
+ chosen_team:=case lower(trim(p_display_name))
+  when 'sundar' then 'MI' when 'nithish' then 'CSK' when 'anbu' then 'RCB' when 'sanjay' then 'KKR'
+  when 'santhosh' then 'RR' when 'abinav' then 'SRH' when 'raghav' then 'SRH' when 'kritishwaran' then 'SRH'
+  when 'sheeravarnesh r' then 'DC' when 'sudhir' then 'GT' when 'tyson' then 'LSG' when 'sankhadeep maji' then 'PBKS' else null end;
+ if chosen_team is null then raise exception 'This name is not in the 12-person participant list'; end if;
+ if coalesce(p_pin,'') !~ '^[0-9]{6}$' then raise exception 'Enter your 6-digit participant PIN'; end if;
+ select pin_hash into saved_hash from public.auction_participant_pins where room_id=r.id and lower(display_name)=lower(trim(p_display_name));
+ if saved_hash is null or extensions.crypt(p_pin,saved_hash)<>saved_hash then raise exception 'Incorrect PIN or PIN not configured by host'; end if;
+ select user_id into existing_user from public.auction_participants where room_id=r.id and lower(display_name)=lower(trim(p_display_name));
+ if existing_user is not null and existing_user<>auth.uid() then raise exception 'This participant name has already been claimed'; end if;
+ insert into public.auction_participants(room_id,user_id,display_name,team_code) values(r.id,auth.uid(),trim(p_display_name),chosen_team)
+ on conflict(room_id,user_id) do update set display_name=excluded.display_name,team_code=excluded.team_code;
+ return r.id;
+end $$;
+grant execute on function public.join_auction_room(text,text,text) to authenticated;
