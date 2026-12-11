@@ -265,7 +265,7 @@ begin
  if p_pin !~ '^[0-9]{6}$' then raise exception 'PIN must contain exactly 6 digits'; end if;
  if lower(trim(p_display_name)) not in ('sundar','nithish','anbu','sanjay','santhosh','abinav','raghav','kritishwaran','sheeravarnesh r','sudhir','tyson','sankhadeep maji') then raise exception 'Unknown participant name'; end if;
  insert into public.auction_participant_pins(room_id,display_name,pin_hash)
- values(p_room_id,trim(p_display_name),extensions.crypt(p_pin,extensions.gen_salt('bf')))
+ values(p_room_id,trim(p_display_name),crypt(p_pin,gen_salt('bf')))
  on conflict(room_id,display_name) do update set pin_hash=excluded.pin_hash,created_at=now();
 end $$;
 grant execute on function public.set_auction_participant_pin(uuid,text,text) to authenticated;
@@ -314,7 +314,7 @@ begin
  if chosen_team is null then raise exception 'This name is not in the 12-person participant list'; end if;
  if coalesce(p_pin,'') !~ '^[0-9]{6}$' then raise exception 'Enter your 6-digit participant PIN'; end if;
  select pin_hash into saved_hash from public.auction_participant_pins where room_id=r.id and lower(display_name)=lower(trim(p_display_name));
- if saved_hash is null or extensions.crypt(p_pin,saved_hash)<>saved_hash then raise exception 'Incorrect PIN or PIN not configured by host'; end if;
+ if saved_hash is null or crypt(p_pin,saved_hash)<>saved_hash then raise exception 'Incorrect PIN or PIN not configured by host'; end if;
  select user_id into existing_user from public.auction_participants where room_id=r.id and lower(display_name)=lower(trim(p_display_name));
  if existing_user is not null and existing_user<>auth.uid() then raise exception 'This participant name has already been claimed'; end if;
  insert into public.auction_participants(room_id,user_id,display_name,team_code) values(r.id,auth.uid(),trim(p_display_name),chosen_team)
