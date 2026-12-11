@@ -32,9 +32,13 @@ function speakAuction(text,kind='bid'){
  if(!S.audioEnabled)return;
  auctionBeep(kind);
  if(!('speechSynthesis'in window))return;
- const msg=new SpeechSynthesisUtterance(text);msg.lang='en-IN';msg.rate=.94;msg.pitch=1;msg.volume=1;
- const voices=window.speechSynthesis.getVoices();msg.voice=voices.find(v=>v.lang==='en-IN')||voices.find(v=>v.lang.startsWith('en-GB'))||voices.find(v=>v.lang.startsWith('en'))||null;
- window.speechSynthesis.speak(msg);
+ const synth=window.speechSynthesis;
+ // Never let an outdated bid announcement sit in the browser's speech queue.
+ // The latest auction state (especially SOLD/UNSOLD) must be spoken immediately.
+ synth.cancel();
+ const msg=new SpeechSynthesisUtterance(text);msg.lang='en-IN';msg.rate=1.06;msg.pitch=1;msg.volume=1;
+ const voices=synth.getVoices();msg.voice=voices.find(v=>v.lang==='en-IN')||voices.find(v=>v.lang.startsWith('en-GB'))||voices.find(v=>v.lang.startsWith('en'))||null;
+ synth.speak(msg);
 }
 function autoStartAuctionSound(){
  S.audioEnabled=true;
