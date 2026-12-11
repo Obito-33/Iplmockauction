@@ -59,7 +59,7 @@ drop policy if exists players_host on public.auction_players;
 drop policy if exists bids_read on public.auction_bids;
 
 create policy room_read on public.auction_rooms for select to authenticated
- using(exists(select 1 from public.auction_participants p where p.room_id=auction_rooms.id and p.user_id=auth.uid()));
+ using(host_user_id=auth.uid() or exists(select 1 from public.auction_participants p where p.room_id=auction_rooms.id and p.user_id=auth.uid()));
 create policy room_insert on public.auction_rooms for insert to authenticated with check(auth.uid()=host_user_id);
 create policy room_update on public.auction_rooms for update to authenticated using(auth.uid()=host_user_id) with check(auth.uid()=host_user_id);
 
