@@ -339,3 +339,55 @@ create policy auction_room_broadcast_send on realtime.messages
   realtime.topic() ~ '^auction-[0-9a-fA-F-]{36}$'
   and public.is_auction_room_member(substring(realtime.topic() from 9)::uuid)
  );
+
+
+-- HOST-ONLY AUCTION CREATION (PIN is configured privately in Supabase SQL Editor)
+create table if not exists public.auction_host_credentials(
+ credential_key text primary key check (credential_key='primary'),
+ pin_hash text not null,
+ updated_at timestamptz not null default now()
+);
+alter table public.auction_host_credentials enable row level security;
+revoke all on public.auction_host_credentials from anon, authenticated;
+
+drop policy if exists room_insert on public.auction_rooms;
+revoke insert on public.auction_rooms from anon, authenticated;
+
+create or replace function public.verify_auction_host_pin(p_pin text)
+returns boolean
+language plpgsql security definer set search_path=public,extensions as $$
+declare saved_hash text;
+begin
+ if auth.uid() is null then raise exception 'Sign in required'; end if;
+ if coalesce(p_pin,'') !~ '^[0-9]{6}$' then return false; end if;
+ select pin_hash into saved_hash from public.auction_host_credentials where credential_key='primary';
+ if saved_hash is null then raise exception 'Host PIN is not configured yet. Ask the owner to configure it in Supabase.'; end if;
+ return crypt(p_pin,saved_hash)=saved_hash;
+end $$;
+revoke all on function public.verify_auction_host_pin(text) from public;
+grant execute on function public.verify_auction_host_pin(text) to authenticated;
+
+create or replace function public.create_auction_room(p_code text,p_name text,p_pin text)
+returns uuid
+language plpgsql security definer set search_path=public,extensions as $$
+declare saved_hash text; new_room_id uuid;
+begin
+ if auth.uid() is null then raise exception 'Sign in required'; end if;
+ if coalesce(p_pin,'') !~ '^[0-9]{6}$' then raise exception 'Enter the 6-digit host PIN'; end if;
+ select pin_hash into saved_hash from public.auction_host_credentials where credential_key='primary';
+ if saved_hash is null or crypt(p_pin,saved_hash)<>saved_hash then raise exception 'Incorrect host PIN'; end if;
+ if coalesce(trim(p_code),'') !~ '^[A-Z0-9]{6}$' then raise exception 'Invalid room code'; end if;
+ if coalesce(trim(p_name),'')='' then raise exception 'Enter an auction name'; end if;
+ insert into public.auction_rooms(code,name,host_user_id,status)
+ values(upper(trim(p_code)),left(trim(p_name),100),auth.uid(),'lobby')
+ returning id into new_room_id;
+ return new_room_id;
+end $$;
+revoke all on function public.create_auction_room(text,text,text) from public;
+grant execute on function public.create_auction_room(text,text,text) to authenticated;
+
+-- Configure your private 6-digit PIN separately in Supabase SQL Editor.
+-- Replace 123456 with your own PIN, run this statement there, and NEVER commit the real PIN:
+-- insert into public.auction_host_credentials(credential_key,pin_hash)
+-- values('primary',crypt('123456',gen_salt('bf')))
+-- on conflict(credential_key) do update set pin_hash=excluded.pin_hash,updated_at=now();
