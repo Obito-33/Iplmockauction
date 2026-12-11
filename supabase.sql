@@ -14,7 +14,7 @@ create table if not exists public.auction_teams(
 );
 create table if not exists public.auction_participants(
  id uuid primary key default gen_random_uuid(), room_id uuid references public.auction_rooms(id) on delete cascade,
- user_id uuid references auth.users(id) on delete cascade, display_name text not null, team_code text,
+ user_id uuid references auth.users(id) on delete cascade, display_name text not null, team_code text, joined_at timestamptz not null default now(),
  unique(room_id,user_id), foreign key(room_id,team_code) references public.auction_teams(room_id,team_code)
 );
 create table if not exists public.auction_players(
@@ -29,6 +29,7 @@ create table if not exists public.auction_players(
 );
 
 alter table public.auction_players add column if not exists lot_deadline_at timestamptz;
+alter table public.auction_participants add column if not exists joined_at timestamptz not null default now();
 do $$ begin
  if not exists(select 1 from pg_constraint where conname='rooms_current_player_fk') then
   alter table public.auction_rooms add constraint rooms_current_player_fk
@@ -87,7 +88,7 @@ create policy teams_host_read on public.auction_teams for select to authenticate
  using(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
 
 create policy players_read on public.auction_players for select to authenticated
- using(exists(select 1 from public.auction_participants p where p.room_id=auction_players.room_id and p.user_id=auth.uid()));
+ using(exists(select 1 from public.auction_participants p where p.room_id=auction_players.room_id and p.user_id=auth.uid()) and exists(select 1 from public.auction_rooms r where r.id=auction_players.room_id and r.current_player_id=auction_players.id));
 create policy players_host on public.auction_players for all to authenticated
  using(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()))
  with check(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
@@ -232,3 +233,9 @@ alter table public.auction_players add column if not exists auction_set_code tex
 alter table public.auction_players add column if not exists player_classification text;
 alter table public.auction_players add column if not exists player_country text;
 alter table public.auction_players add column if not exists reserve_price_lakh integer;
+
+-- Keep the complete player register host-only. Participants can read only the active lot.
+ drop policy if exists players_read on public.auction_players;
+ create policy players_read on public.auction_players for select to authenticated
+ using(exists(select 1 from public.auction_participants p where p.room_id=auction_players.room_id and p.user_id=auth.uid()) and exists(select 1 from public.auction_rooms r where r.id=auction_players.room_id and r.current_player_id=auction_players.id));
+ do $$ begin alter publication supabase_realtime add table public.auction_participants; exception when duplicate_object then null; end $$;
