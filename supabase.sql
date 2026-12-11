@@ -27,6 +27,8 @@ create table if not exists public.auction_players(
  check(base_price>0), check(current_bid>=base_price),
  check(status in ('queued','live','sold','unsold'))
 );
+
+alter table public.auction_players add column if not exists lot_deadline_at timestamptz;
 do $$ begin
  if not exists(select 1 from pg_constraint where conname='rooms_current_player_fk') then
   alter table public.auction_rooms add constraint rooms_current_player_fk
@@ -138,7 +140,7 @@ begin
  end if;
  select * into p from public.auction_players where room_id=p_room_id and status='queued' order by lot_number limit 1 for update;
  if not found then raise exception 'Auction queue is empty'; end if;
- update public.auction_players set status='live',current_bid=base_price,highest_team=null,sold_to=null where id=p.id;
+ update public.auction_players set status='live',current_bid=base_price,highest_team=null,sold_to=null,lot_deadline_at=now()+interval '8 seconds' where id=p.id;
  update public.auction_rooms set current_player_id=p.id,status='live' where id=p_room_id;
  return jsonb_build_object('player_id',p.id,'lot_number',p.lot_number);
 end $$;
@@ -160,9 +162,10 @@ begin
  select * into t from public.auction_teams where room_id=p_room_id and team_code=p_team_code for update;
  if not found then raise exception 'Invalid franchise'; end if;
  expected:=case when p.highest_team is null then p.base_price else p.current_bid+0.25 end;
+ if p.lot_deadline_at is not null and p.lot_deadline_at<=now() then raise exception 'Bidding time has ended'; end if;
  if p_amount<>expected then raise exception 'Bid changed; refresh and try again'; end if;
  if t.purse-t.spent<p_amount then raise exception 'Insufficient purse'; end if;
- update public.auction_players set current_bid=p_amount,highest_team=p_team_code where id=p_player_id;
+ update public.auction_players set current_bid=p_amount,highest_team=p_team_code,lot_deadline_at=now()+interval '3 seconds' where id=p_player_id;
  insert into public.auction_bids(room_id,player_id,team_code,bidder_user_id,amount)
  values(p_room_id,p_player_id,p_team_code,auth.uid(),p_amount);
  return jsonb_build_object('success',true,'amount',p_amount);
@@ -180,13 +183,13 @@ begin
  select * into p from public.auction_players where id=p_player_id and room_id=p_room_id for update;
  if not found or p.status<>'live' then raise exception 'Lot is not live'; end if;
  if p.highest_team is null then
-  update public.auction_players set status='unsold' where id=p_player_id;
+  update public.auction_players set status='unsold',lot_deadline_at=null where id=p_player_id;
   return jsonb_build_object('status','unsold');
  end if;
  update public.auction_teams set spent=spent+p.current_bid
  where room_id=p_room_id and team_code=p.highest_team and purse-spent>=p.current_bid;
  if not found then raise exception 'Insufficient purse'; end if;
- update public.auction_players set status='sold',sold_to=highest_team where id=p_player_id;
+ update public.auction_players set status='sold',sold_to=highest_team,lot_deadline_at=null where id=p_player_id;
  return jsonb_build_object('status','sold','team',p.highest_team,'amount',p.current_bid);
 end $$;
 grant execute on function public.close_auction_lot(uuid,uuid) to authenticated;
