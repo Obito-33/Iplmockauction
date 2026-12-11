@@ -82,14 +82,23 @@ create policy teams_read on public.auction_teams for select to authenticated
 create policy teams_host on public.auction_teams for all to authenticated
  using(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()))
  with check(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
+drop policy if exists teams_host_read on public.auction_teams;
+create policy teams_host_read on public.auction_teams for select to authenticated
+ using(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
 
 create policy players_read on public.auction_players for select to authenticated
  using(exists(select 1 from public.auction_participants p where p.room_id=auction_players.room_id and p.user_id=auth.uid()));
 create policy players_host on public.auction_players for all to authenticated
  using(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()))
  with check(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
+drop policy if exists players_host_read on public.auction_players;
+create policy players_host_read on public.auction_players for select to authenticated
+ using(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
 create policy bids_read on public.auction_bids for select to authenticated
  using(exists(select 1 from public.auction_participants p where p.room_id=auction_bids.room_id and p.user_id=auth.uid()));
+drop policy if exists bids_host_read on public.auction_bids;
+create policy bids_host_read on public.auction_bids for select to authenticated
+ using(exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
 
 -- Join by invite code without exposing every room to every signed-in user.
 -- Fixed 12-person roster: each name is assigned to one franchise.
