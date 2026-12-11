@@ -92,12 +92,20 @@ create unique index if not exists auction_participant_name_once
 
 drop policy if exists participants_self_update on public.auction_participants;
 create or replace function public.join_auction_room(p_code text,p_display_name text)
-returns uuid language plpgsql security definer set search_path=public as $
-declare r public.auction_rooms%rowtype; chosen_team text; existing_user uuid;
+returns uuid language plpgsql security definer set search_path=public as $$
+declare r public.auction_rooms%rowtype; chosen_team text; existing_user uuid; display_label text;
 begin
  if auth.uid() is null then raise exception 'Sign in required'; end if;
  select * into r from public.auction_rooms where code=upper(trim(p_code));
  if not found then raise exception 'Invalid room code'; end if;
+ if lower(trim(p_display_name)) like 'spectator:%' then
+  display_label:=left(trim(split_part(p_display_name,':',2)),30);
+  if display_label='' then raise exception 'Enter your spectator name'; end if;
+  insert into public.auction_participants(room_id,user_id,display_name,team_code)
+  values(r.id,auth.uid(),'Spectator: '||display_label,null)
+  on conflict(room_id,user_id) do update set display_name=excluded.display_name,team_code=null;
+  return r.id;
+ end if;
  chosen_team:=case lower(trim(p_display_name))
   when 'sundar' then 'MI'
   when 'nithish' then 'CSK'
@@ -123,7 +131,7 @@ begin
  on conflict(room_id,user_id) do update
  set display_name=excluded.display_name,team_code=excluded.team_code;
  return r.id;
-end $;
+end $$;
 grant execute on function public.join_auction_room(text,text) to authenticated;
 
 
