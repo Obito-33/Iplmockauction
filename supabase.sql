@@ -66,10 +66,10 @@ create policy room_insert on public.auction_rooms for insert to authenticated wi
 create policy room_update on public.auction_rooms for update to authenticated using(auth.uid()=host_user_id) with check(auth.uid()=host_user_id);
 
 create or replace function public.is_auction_room_member(p_room_id uuid)
-returns boolean language sql stable security definer set search_path=public as $
+returns boolean language sql stable security definer set search_path=public as $$
  select exists(select 1 from public.auction_participants p where p.room_id=p_room_id and p.user_id=auth.uid())
  or exists(select 1 from public.auction_rooms r where r.id=p_room_id and r.host_user_id=auth.uid());
-$;
+$$;
 grant execute on function public.is_auction_room_member(uuid) to authenticated;
 create policy participants_read on public.auction_participants for select to authenticated
  using(public.is_auction_room_member(room_id));
