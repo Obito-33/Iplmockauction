@@ -16,10 +16,10 @@ Unofficial and not affiliated with BCCI/IPL. The official IPL 2027 auction regis
 
 1. Download the [official IPL 2027 auction PDF](https://www.iplt20.com/cms/files/jot2qw8s50z1/1C2rzkzPKzoAooxX6DUxJ2/98f575a1549feb25c4834476e1cfd4cb/TATA_IPL_2027_Auction_List_3rd_December.pdf).
 2. Create an auction room as host.
-3. Choose **IMPORT OFFICIAL PDF / CSV** and select the downloaded six-page PDF. The browser extracts player names, roles, nationality and reserve prices. It checks that all 282 serial numbers were read before importing.
+3. Choose **IMPORT OFFICIAL PDF / CSV** and select the downloaded six-page PDF. The browser extracts all 282 players in serial order, including first/surname, country, role, Capped/Uncapped/Associate classification, auction set number/code and exact reserve price in lakh. It verifies all 282 serials and the six-page file before importing.
 4. PDF extraction uses the PDF.js library from jsDelivr. You can also import CSV with columns `First Name`, `Surname`, `Country`, `Specialism`, `Reserve Price Rs Lakh`.
 
-Reserve prices are stored in crore (₹ lakh divided by 100). Imported players are added in official register order.
+Reserve prices are stored in crore (₹ lakh divided by 100). Imported players are added in official register order. Run the latest `supabase.sql` in the Supabase SQL Editor before importing so the auction set and register metadata columns exist.
 
 ## Features
 
