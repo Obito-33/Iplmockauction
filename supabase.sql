@@ -143,29 +143,6 @@ grant execute on function public.join_auction_room(text,text) to authenticated;
 
 
 
--- Let the room host choose a franchise and bid for it without becoming one of the 12 roster seats.
-create or replace function public.set_host_auction_team(
- p_room_id uuid, p_team_code text, p_display_name text
-) returns jsonb
-language plpgsql security definer set search_path=public as $
-declare r public.auction_rooms%rowtype;
-begin
- if auth.uid() is null then raise exception 'Sign in required'; end if;
- select * into r from public.auction_rooms where id=p_room_id;
- if not found or r.host_user_id<>auth.uid() then
-  raise exception 'Only the host can select the host bidding team';
- end if;
- if not exists(select 1 from public.auction_teams where room_id=p_room_id and team_code=p_team_code) then
-  raise exception 'Invalid franchise';
- end if;
- insert into public.auction_participants(room_id,user_id,display_name,team_code)
- values(p_room_id,auth.uid(),'HOST: '||left(trim(p_display_name),30),p_team_code)
- on conflict(room_id,user_id) do update
- set display_name=excluded.display_name,team_code=excluded.team_code;
- return jsonb_build_object('success',true,'team_code',p_team_code);
-end $;
-grant execute on function public.set_host_auction_team(uuid,text,text) to authenticated;
-
 create or replace function public.advance_auction_lot(p_room_id uuid)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare r public.auction_rooms%rowtype; p public.auction_players%rowtype;
