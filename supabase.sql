@@ -254,9 +254,25 @@ create table if not exists public.auction_participant_pins(
 alter table public.auction_participant_pins enable row level security;
 revoke all on public.auction_participant_pins from anon, authenticated;
 
+-- Avoid recursive RLS evaluation between auction_rooms and auction_participants.
+-- SECURITY DEFINER helpers read membership/ownership without re-entering table policies.
+create or replace function public.is_auction_room_host(p_room_id uuid)
+returns boolean language sql stable security definer set search_path=public as $
+ select exists(
+  select 1 from public.auction_rooms r
+  where r.id=p_room_id and r.host_user_id=auth.uid()
+ );
+$;
+revoke all on function public.is_auction_room_host(uuid) from public;
+grant execute on function public.is_auction_room_host(uuid) to authenticated;
+
 drop policy if exists participants_read on public.auction_participants;
 create policy participants_read on public.auction_participants for select to authenticated
- using(user_id=auth.uid() or exists(select 1 from public.auction_rooms r where r.id=room_id and r.host_user_id=auth.uid()));
+ using(public.is_auction_room_member(room_id));
+
+drop policy if exists participants_join on public.auction_participants;
+create policy participants_join on public.auction_participants for insert to authenticated
+ with check(auth.uid()=user_id and public.is_auction_room_host(room_id));
 
 create or replace function public.set_auction_participant_pin(p_room_id uuid,p_display_name text,p_pin text)
 returns void language plpgsql security definer set search_path=public,extensions as $$
