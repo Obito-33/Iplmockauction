@@ -8,3 +8,25 @@
 @media(max-width:520px){.team-overview{grid-template-columns:1fr}.overview-stats{flex-direction:column}}
 
 .pin-create{display:block;margin-top:8px;width:100%;font-size:9px}.pin-created{display:block;margin-top:7px;color:#c9ff4a;font-size:10px;line-height:1.5}.pin-created b{letter-spacing:2px;font-size:13px}
+
+.final-report{margin:34px 0 50px;padding:22px;background:#101a29;border:1px solid var(--line)}
+.final-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.final-heading>div>small{color:var(--lime);letter-spacing:2px;font-weight:bold;font-size:10px}
+.final-heading p{color:var(--muted);font-size:11px}
+.final-summary{display:flex;align-items:baseline;gap:9px 14px;flex-wrap:wrap;padding:14px 0;border-block:1px solid var(--line);color:var(--muted);font-size:10px}
+.final-summary b{font:700 25px var(--display);color:var(--lime)}
+.final-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.final-team{background:#0b1421;border:1px solid var(--line);padding:15px;min-height:130px}
+.final-team-head,.final-money{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.final-team-head>b{font:700 24px var(--display);color:var(--lime)}
+.final-team-head>span{font-size:9px;color:var(--muted);letter-spacing:1px}
+.final-team h3{font-size:11px;letter-spacing:1px;color:#dce5ef}
+.final-money{font-size:10px;color:var(--muted);padding:9px 0;border-bottom:1px solid var(--line)}
+.final-money strong{color:var(--lime)}
+.final-team ol{padding-left:20px;margin:10px 0 0}
+.final-team li{padding:7px 0;border-bottom:1px solid #ffffff12;font-size:10px;display:flex;justify-content:space-between;gap:8px}
+.final-team li span{display:flex;flex-direction:column;gap:3px}
+.final-team li small,.empty-player{color:var(--muted)}
+.final-team li>b{white-space:nowrap;color:var(--lime)}
+@media(max-width:650px){.final-grid{grid-template-columns:1fr}.final-heading>button{width:100%}}
+@media print{body{background:white!important;color:#111!important}body *{visibility:hidden!important}#finalReport,#finalReport *{visibility:visible!important}#finalReport{display:block!important;position:absolute;inset:0;width:100%;margin:0;padding:12px;background:white!important;color:#111!important;border:0!important}.final-team{break-inside:avoid;background:white!important;border:1px solid #bbb!important;color:#111!important}.final-team h3,.final-team li,.final-team li>b,.final-money,.final-money strong,.final-heading p,.final-team-head>span{color:#111!important}.final-heading>button{display:none!important}.final-team-head>b,.final-summary b{color:#111!important}}
