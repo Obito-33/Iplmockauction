@@ -87,8 +87,9 @@ create policy bids_read on public.auction_bids for select to authenticated
 
 -- Join by invite code without exposing every room to every signed-in user.
 -- Fixed 12-person roster: each name is assigned to one franchise.
-create unique index if not exists auction_participant_name_once
- on public.auction_participants(room_id, lower(display_name));
+drop index if exists public.auction_participant_name_once;
+create unique index auction_participant_name_once
+ on public.auction_participants(room_id, lower(display_name)) where team_code is not null;
 
 drop policy if exists participants_self_update on public.auction_participants;
 create or replace function public.join_auction_room(p_code text,p_display_name text)
